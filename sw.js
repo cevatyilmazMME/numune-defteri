@@ -1,5 +1,5 @@
 /* Numune defteri: dosyalar önbellekte durur, internetsiz de açılır. SURUM her derlemede değişir */
-const C='numune-defteri-4c44e5a12e',D=['./','icerik.bin','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
+const C='numune-defteri-b415a13d40',D=['./','icerik.bin','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(D.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('numune-defteri-')&&x!==C&&x!=='numune-defteri-yazi').map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 const bul=q=>caches.match(q,{ignoreSearch:true});
