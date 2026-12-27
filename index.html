@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Numune defteri</title>
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#17469b">
@@ -13,6 +12,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Numune defteri">
+<script>/* Safari manifest görürse ana ekrana linki değil manifestteki adresi kaydeder. Linkin # sonrası kaybolmasın diye Apple'da eklenmez */
+/AppleWebKit/.test(navigator.userAgent)&&!/Chrom(e|ium)|Android/.test(navigator.userAgent)||document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="manifest.webmanifest">')</script>
 <style>
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -20,14 +21,13 @@ body{margin:0;background:#17469b;color:#fff;font:17px/1.45 system-ui,-apple-syst
 main{width:100%;max-width:380px}
 img{display:block;width:76px;height:76px;border-radius:17px}
 h1{margin:18px 0 0;font-size:34px;line-height:1.1;letter-spacing:-.4px}
+p{margin:12px 0 0}
 label{display:block;margin-top:22px}
-input{display:block;width:100%;height:56px;margin-top:6px;padding:0 14px;border:0;border-radius:8px;background:#fff;color:#171412;font:600 22px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px}
+input{display:block;width:100%;height:56px;margin-top:6px;padding:0 14px;border:0;border-radius:8px;background:#fff;color:#171412;font:inherit}
 button{width:100%;height:54px;margin-top:12px;border:2px solid #fff;border-radius:8px;background:none;color:#fff;font:inherit;font-size:18px;font-weight:600;cursor:pointer}
 button:disabled{opacity:.6}
 :focus-visible{outline:3px solid #ffd2bd;outline-offset:2px}
-#m{min-height:26px;margin:12px 0 0;font-weight:600}
-#kur{margin-top:14px;padding-top:18px;border-top:1px solid rgb(255 255 255/.4)}
-#kur b{display:block;font-size:19px}#kur ol{margin:8px 0 0;padding-left:22px}#kur p{margin:10px 0 0}
+#m{min-height:26px;font-weight:600}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -35,8 +35,9 @@ button:disabled{opacity:.6}
 <main id="k" hidden>
 <img src="icon-192.png" alt="">
 <h1>Numune defteri</h1>
-<section id="kur" hidden><b>Önce ana ekrana ekle</b><ol id="ad"></ol><p>Sonra uygulamayı ana ekrandaki simgesinden aç ve kodu orada gir.</p></section>
-<form id="f"><label>Giriş kodu<input id="kod" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"></label><button id="b">Aç</button></form>
+<p id="a">Açılıyor</p>
+<form id="f" hidden><label>Linki buraya yapıştır<input id="lnk" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"></label><button id="b">Aç</button></form>
+<button id="t" type="button" hidden>Tekrar dene</button>
 <p id="m" role="status"></p>
 </main>
 <script>
@@ -45,33 +46,39 @@ const $=i=>document.getElementById(i),TUR=600000,AN='nd:anahtar';
 const cz=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),tx=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const duz=s=>s.replace(/[İI]/g,'i').toLowerCase().replace(/[^a-z0-9]/g,'');
 const al=()=>{try{return localStorage.getItem(AN)}catch{return null}},koy=v=>{try{v?localStorage.setItem(AN,v):localStorage.removeItem(AN)}catch{}};
-let veri=null;const oku=()=>veri??=fetch('icerik.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Uint8Array(b)).catch(e=>{veri=null;throw e});
+/* linkin # sonrası: sunucuya gitmez, yalnızca linki alanın cihazında kalır */
+const adres=()=>{try{return duz(decodeURIComponent(location.hash))}catch{return duz(location.hash)}};
+let bek=0,veri=null;const oku=()=>veri??=fetch('icerik.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Uint8Array(b)).catch(e=>{veri=null;throw e});
 /* dosya: 16 bayt tuz, 12 bayt iv, AES-GCM şifreli sayfa */
 async function ac(anahtar){
   const v=await oku(),k=await crypto.subtle.importKey('raw',anahtar,'AES-GCM',false,['decrypt']);
   const h=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:v.slice(16,28)},k,v.slice(28)));
-  document.open();document.write(h);document.close();
+  clearTimeout(bek);document.open();document.write(h);document.close();
 }
-const uyg=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,and=/Android/.test(ua);
-function goster(m){
-  $('k').hidden=false;$('m').textContent=m||'';
-  if(!uyg&&(ios||and)){$('kur').hidden=false;$('ad').innerHTML=(ios?['Safari’de <strong>Paylaş</strong>’a dokun (yukarı oklu kare). Görünmüyorsa <strong>⋯</strong> menüsünde','<strong>Ana Ekrana Ekle</strong>’yi seç, <strong>Ekle</strong> de']:['Chrome’da sağ üstteki <strong>⋮</strong> menüsünü aç','<strong>Ana ekrana ekle</strong> ya da <strong>Uygulamayı yükle</strong>’yi seç']).map(x=>`<li>${x}</li>`).join('')}
-  else $('kod').focus();
+async function gir(s){
+  const v=await oku(),a=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:v.slice(0,16),iterations:TUR},await crypto.subtle.importKey('raw',new TextEncoder().encode(s),'PBKDF2',false,['deriveBits']),256);
+  await ac(new Uint8Array(a));koy(tx(a));
 }
+function goster(m,link,tekrar){clearTimeout(bek);$('k').hidden=false;$('a').textContent=m;$('f').hidden=!link;$('t').hidden=!tekrar}
+$('t').addEventListener('click',()=>location.reload());
 $('f').addEventListener('submit',async e=>{
-  e.preventDefault();const s=duz($('kod').value);if(!s)return;$('b').disabled=true;$('m').textContent='Açılıyor';
-  let v;try{v=await oku()}catch{$('b').disabled=false;$('m').textContent='İnternet bağlantısı gerekli';return}
-  try{
-    const a=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:v.slice(0,16),iterations:TUR},await crypto.subtle.importKey('raw',new TextEncoder().encode(s),'PBKDF2',false,['deriveBits']),256);
-    await ac(new Uint8Array(a));koy(tx(a));
-  }catch{$('b').disabled=false;$('m').textContent='Kod yanlış, tekrar dene'}
+  e.preventDefault();const y=$('lnk').value.trim(),i=y.lastIndexOf('#'),s=i<0&&/[/.]/.test(y)?'':duz(y.slice(i+1));if(!y)return;
+  if(!s){$('m').textContent='Linkin tamamını yapıştır, # işaretinden sonrası eksik';return}
+  const b=m=>{$('b').disabled=false;$('m').textContent=m};$('b').disabled=true;$('m').textContent='Açılıyor';
+  try{await oku()}catch{return b('İnternet bağlantısı gerekli')}
+  try{await gir(s)}catch{b('Bu link geçerli değil, güncel linki iste')}
 });
+addEventListener('hashchange',()=>location.reload());
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__kur=e});
 (async()=>{
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   if(!crypto?.subtle)return goster('Bu tarayıcı çok eski, güncelle');
-  const a=al();if(!a)return goster();
-  try{await oku()}catch{return goster('İnternet bağlantısı gerekli')}
-  try{await ac(cz(a))}catch{koy(null);goster('Giriş kodu değişti, yenisini yaz')}
+  const a=al(),s=adres();if(!a&&!s)return goster('Bu uygulama, sana gönderilen linkle açılır.',1);
+  bek=setTimeout(()=>{$('k').hidden=false},300);
+  try{await oku()}catch{return goster('İnternet bağlantısı gerekli',0,1)}
+  if(a)try{return await ac(cz(a))}catch{koy(null)}
+  if(s)try{return await gir(s)}catch{}
+  goster('Bu link artık geçerli değil, güncel linki iste.',1);
 })();
 }
 </script>
